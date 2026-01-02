@@ -48,41 +48,42 @@
 
             return (
                 <div className="app-container">
+                    <main className="content-area">
+                        {renderContent()}
+                    </main>
+
                     <nav className="navbar">
-                        <div className="logo">
-                            <i className="fa-solid fa-calendar-check"></i> DailyOrg
-                        </div>
                         <div className="nav-links">
                             <button
                                 className={`nav-btn ${activeTab === 'dashboard' ? 'active' : ''}`}
                                 onClick={() => setActiveTab('dashboard')}
+                                title="Home"
                             >
-                                <i className="fa-solid fa-home"></i> Dashboard
+                                <i className="fa-solid fa-house"></i>
                             </button>
                             <button
                                 className={`nav-btn ${activeTab === 'routine' ? 'active' : ''}`}
                                 onClick={() => setActiveTab('routine')}
+                                title="Routing"
                             >
-                                <i className="fa-solid fa-mug-hot"></i> Morning
+                                <i className="fa-solid fa-mug-hot"></i>
                             </button>
                             <button
                                 className={`nav-btn ${activeTab === 'schedule' ? 'active' : ''}`}
                                 onClick={() => setActiveTab('schedule')}
+                                title="Schedule"
                             >
-                                <i className="fa-solid fa-chalkboard-user"></i> Schedule
+                                <i className="fa-solid fa-calendar"></i>
                             </button>
                             <button
                                 className={`nav-btn ${activeTab === 'exams' ? 'active' : ''}`}
                                 onClick={() => setActiveTab('exams')}
+                                title="Exams"
                             >
-                                <i className="fa-solid fa-book-open"></i> Exams
+                                <i className="fa-solid fa-graduation-cap"></i>
                             </button>
                         </div>
                     </nav>
-
-                    <main className="content-area">
-                        {renderContent()}
-                    </main>
                 </div>
             );
         }
@@ -119,10 +120,41 @@
                 }
             }, []); // Run on mount
 
+            // Name Editing State
+            const [userName, setUserName] = useState(localStorage.getItem('userName') || 'Mosope');
+            const [isEditingName, setIsEditingName] = useState(false);
+
+            const handleNameSave = () => {
+                setIsEditingName(false);
+                localStorage.setItem('userName', userName);
+            };
+
             return (
                 <div className="page fade-in">
                     <header className="page-header">
-                        <h1>Good Morning, Mosope!</h1>
+                        {isEditingName ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                <input
+                                    type="text"
+                                    value={userName}
+                                    onChange={(e) => setUserName(e.target.value)}
+                                    onBlur={handleNameSave}
+                                    onKeyDown={(e) => e.key === 'Enter' && handleNameSave()}
+                                    autoFocus
+                                    style={{ fontSize: '2rem', fontWeight: '700', width: 'auto', margin: 0 }}
+                                />
+                                <button onClick={handleNameSave} className="fab-add" style={{ width: '32px', height: '32px' }}>
+                                    <i className="fa-solid fa-check"></i>
+                                </button>
+                            </div>
+                        ) : (
+                            <h1 onClick={() => setIsEditingName(true)} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                Good Morning, {userName}!
+                                <span style={{ fontSize: '1rem', color: 'var(--text-muted)', opacity: 0.5 }}>
+                                    <i className="fa-solid fa-pen"></i>
+                                </span>
+                            </h1>
+                        )}
                         <p className="subtitle">{new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
                     </header>
                     <div className="dashboard-grid">
@@ -340,10 +372,10 @@
                     </div>
 
                     <div className="card">
-                        <div className="card-header-row">
-                            <h3><i className="fa-solid fa-calendar-day"></i> {selectedDay}'s Classes</h3>
-                            <button className="add-btn" onClick={addClass}>
-                                <i className="fa-solid fa-plus"></i> Add Class
+                        <div className="card-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <h3><i className="fa-solid fa-calendar-day"></i> {selectedDay}</h3>
+                            <button className="fab-add" onClick={addClass} title="Add Class">
+                                <i className="fa-solid fa-plus"></i>
                             </button>
                         </div>
 
@@ -416,10 +448,10 @@
                     </header>
 
                     <div className="card">
-                        <div className="card-header-row">
-                            <h3><i className="fa-solid fa-hourglass-half"></i> Upcoming Exams</h3>
-                            <button className="add-btn" onClick={addExam}>
-                                <i className="fa-solid fa-plus"></i> Add Exam
+                        <div className="card-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <h3><i className="fa-solid fa-hourglass-half"></i> Exams</h3>
+                            <button className="fab-add" onClick={addExam} title="Add Exam">
+                                <i className="fa-solid fa-plus"></i>
                             </button>
                         </div>
 
