@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Organizer</title>
+
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Styles -->
+    <link rel="stylesheet" href="styles.css">
+
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Components ---
+
+        function App() {
+            const [activeTab, setActiveTab] = useState('dashboard');
+
+            const renderContent = () => {
+                switch (activeTab) {
+                    case 'dashboard': return <Dashboard setActiveTab={setActiveTab} />;
+                    case 'routine': return <MorningRoutine />;
+                    case 'schedule': return <Schedule />;
+                    case 'exams': return <ExamPrep />;
+                    default: return <Dashboard />;
+                }
+            };
+
+            return (
+                <div className="app-container">
+                    <nav className="navbar">
+                        <div className="logo">
+                            <i className="fa-solid fa-calendar-check"></i> DailyOrg
+                        </div>
+                        <div className="nav-links">
+                            <button
+                                className={`nav-btn ${activeTab === 'dashboard' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('dashboard')}
+                            >
+                                <i className="fa-solid fa-home"></i> Dashboard
+                            </button>
+                            <button
+                                className={`nav-btn ${activeTab === 'routine' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('routine')}
+                            >
+                                <i className="fa-solid fa-mug-hot"></i> Morning
+                            </button>
+                            <button
+                                className={`nav-btn ${activeTab === 'schedule' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('schedule')}
+                            >
+                                <i className="fa-solid fa-chalkboard-user"></i> Schedule
+                            </button>
+                            <button
+                                className={`nav-btn ${activeTab === 'exams' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('exams')}
+                            >
+                                <i className="fa-solid fa-book-open"></i> Exams
+                            </button>
+                        </div>
+                    </nav>
+
+                    <main className="content-area">
+                        {renderContent()}
+                    </main>
+                </div>
+            );
+        }
+
+        // --- Placeholder Components ---
+
+        function Dashboard({ setActiveTab }) {
+            // Read data from LocalStorage to show summaries
+            const [nextClass, setNextClass] = useState(null);
+            const [routineProgress, setRoutineProgress] = useState(0);
+
+            useEffect(() => {
+                // 1. Get Routine Progress
+                const routine = JSON.parse(localStorage.getItem('morningRoutine') || '[]');
+                if (routine.length > 0) {
+                    const completed = routine.filter(r => r.completed).length;
+                    setRoutineProgress(Math.round((completed / routine.length) * 100));
+                }
+
+                // 2. Get Next Class
+                const schedule = JSON.parse(localStorage.getItem('schoolSchedule') || '{}');
+                const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+                const today = days[new Date().getDay()];
+                const nowTime = new Date().toTimeString().slice(0, 5);
+
+                if (schedule[today]) {
+                    const upcoming = schedule[today].find(c => c.time > nowTime);
+                    if (upcoming) {
+                        setNextClass(upcoming);
+                    } else if (schedule[today].length > 0) {
+                        // Classes over for today
+                        setNextClass({ subject: "All classes done!", time: "" });
+                    }
+                }
+            }, []); // Run on mount
+
+            return (
+                <div className="page fade-in">
+                    <header className="page-header">
+                        <h1>Good Morning, Mosope!</h1>
+                        <p className="subtitle">{new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                    </header>
+                    <div className="dashboard-grid">
+                        <div className="card" onClick={() => setActiveTab('schedule')} style={{ cursor: 'pointer' }}>
+                            <h3><i className="fa-regular fa-clock"></i> Up Next</h3>
+                            {nextClass ? (
+                                <div className="up-next">
+                                    <h2 style={{ color: 'var(--primary)', marginBottom: '5px' }}>{nextClass.subject}</h2>
+                                    {nextClass.time && <p className="subtitle">{nextClass.time}</p>}
+                                </div>
+                            ) : (
+                                <div className="empty-state">No scheduled classes right now.</div>
+                            )}
+                        </div>
+                        <div className="card" onClick={() => setActiveTab('routine')} style={{ cursor: 'pointer' }}>
+                            <h3><i className="fa-solid fa-list-check"></i> Routine Status</h3>
+                            <div className="progress-bar-container">
+                                <div className="progress-bar" style={{ width: `${routineProgress}%` }}></div>
+                            </div>
+                            <p className="small-text">{routineProgress}% Completed</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function MorningRoutine() {
+            // --- Alarm State ---
+            const [alarmTime, setAlarmTime] = useState(localStorage.getItem('alarmTime') || '');
+            const [isAlarmActive, setIsAlarmActive] = useState(false);
+            const [alarmTriggered, setAlarmTriggered] = useState(false);
+
+            // --- Checklist State ---
+            const defaultRoutine = [
+                { id: 1, text: "Wake Up & Bed Making", completed: false },
+                { id: 2, text: "Brush Teeth & Bath", completed: false },
+                { id: 3, text: "Put on Uniform", completed: false },
+                { id: 4, text: "Do the Dishes", completed: false },
+                { id: 5, text: "Pack School Bag", completed: false },
+                { id: 6, text: "Breakfast", completed: false }
+            ];
+
+            const [routine, setRoutine] = useState(() => {
+                const saved = localStorage.getItem('morningRoutine');
+                return saved ? JSON.parse(saved) : defaultRoutine;
+            });
+
+            // --- Effects ---
+            useEffect(() => {
+                localStorage.setItem('morningRoutine', JSON.stringify(routine));
+            }, [routine]);
+
+            useEffect(() => {
+                localStorage.setItem('alarmTime', alarmTime);
+            }, [alarmTime]);
+
+            // Alarm Clock Ticker
+            useEffect(() => {
+                if (!alarmTime) return;
+
+                const interval = setInterval(() => {
+                    const now = new Date();
+                    const currentTime = now.toTimeString().slice(0, 5); // "HH:MM"
+
+                    if (currentTime === alarmTime && !alarmTriggered) {
+                        setAlarmTriggered(true);
+                        // Trigger Alarm
+                        const audio = new Audio("https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg");
+                        audio.loop = true;
+                        audio.play().catch(e => console.log("Audio play failed (user interaction needed):", e));
+                        alert("⏰ Wake Up! Time to start your day!");
+                        audio.pause();
+                        setAlarmTriggered(false); // Reset so it doesn't loop alert forever in this session
+                    }
+                }, 1000);
+
+                return () => clearInterval(interval);
+            }, [alarmTime, alarmTriggered]);
+
+            // --- Handlers ---
+            const toggleItem = (id) => {
+                setRoutine(prev => prev.map(item =>
+                    item.id === id ? { ...item, completed: !item.completed } : item
+                ));
+            };
+
+            const resetRoutine = () => {
+                if (confirm("Start fresh for tomorrow?")) {
+                    setRoutine(defaultRoutine);
+                }
+            };
+
+            const progress = Math.round((routine.filter(r => r.completed).length / routine.length) * 100);
+
+            return (
+                <div className="page fade-in">
+                    <header className="page-header">
+                        <h1>Morning Routine</h1>
+                        <p className="subtitle">Start your day right!</p>
+                    </header>
+
+                    <div className="dashboard-grid">
+                        {/* Alarm Section */}
+                        <div className="card">
+                            <h3><i className="fa-solid fa-bell"></i> Alarm Clock</h3>
+                            <div className="alarm-controls">
+                                <label>Set Wake Up Time:</label>
+                                <input
+                                    type="time"
+                                    value={alarmTime}
+                                    onChange={(e) => setAlarmTime(e.target.value)}
+                                    className="time-input"
+                                />
+                                <p className="small-text" style={{ marginTop: '10px' }}>
+                                    {alarmTime ? `Alarm set for ${alarmTime}` : "No alarm set"}
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Checklist Section */}
+                        <div className="card" style={{ gridRow: 'span 2' }}>
+                            <h3>
+                                <i className="fa-solid fa-clipboard-check"></i>
+                                Checklist ({progress}%)
+                            </h3>
+                            <div className="progress-bar-container">
+                                <div className="progress-bar" style={{ width: `${progress}%` }}></div>
+                            </div>
+
+                            <ul className="checklist">
+                                {routine.map(item => (
+                                    <li
+                                        key={item.id}
+                                        className={`checklist-item ${item.completed ? 'completed' : ''}`}
+                                        onClick={() => toggleItem(item.id)}
+                                    >
+                                        <div className="checkbox">
+                                            {item.completed && <i className="fa-solid fa-check"></i>}
+                                        </div>
+                                        <span>{item.text}</span>
+                                    </li>
+                                ))}
+                            </ul>
+
+                            <button className="reset-btn" onClick={resetRoutine}>
+                                <i className="fa-solid fa-rotate-right"></i> Reset for Tomorrow
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function Schedule() {
+            const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+            const [selectedDay, setSelectedDay] = useState(days[new Date().getDay() - 1] || "Monday");
+
+            const defaultSchedule = {
+                "Monday": [{ time: "08:00", subject: "Mathematics" }, { time: "10:00", subject: "English" }],
+                "Tuesday": [{ time: "08:00", subject: "Physics" }, { time: "10:00", subject: "Chemistry" }],
+                "Wednesday": [{ time: "08:00", subject: "Biology" }, { time: "10:00", subject: "Geography" }],
+                "Thursday": [{ time: "08:00", subject: "History" }, { time: "10:00", subject: "Mathematics" }],
+                "Friday": [{ time: "08:00", subject: "Sports" }, { time: "10:00", subject: "Art" }]
+            };
+
+            const [schedule, setSchedule] = useState(() => {
+                const saved = localStorage.getItem('schoolSchedule');
+                return saved ? JSON.parse(saved) : defaultSchedule;
+            });
+
+            useEffect(() => {
+                localStorage.setItem('schoolSchedule', JSON.stringify(schedule));
+            }, [schedule]);
+
+            // Handlers
+            const addClass = () => {
+                const time = prompt("Enter time (e.g., 09:30):");
+                if (!time) return;
+                const subject = prompt("Enter subject:");
+                if (!subject) return;
+
+                setSchedule(prev => ({
+                    ...prev,
+                    [selectedDay]: [...(prev[selectedDay] || []), { time, subject }].sort((a, b) => a.time.localeCompare(b.time))
+                }));
+            };
+
+            const removeClass = (index) => {
+                if (confirm("Remove this class?")) {
+                    setSchedule(prev => ({
+                        ...prev,
+                        [selectedDay]: prev[selectedDay].filter((_, i) => i !== index)
+                    }));
+                }
+            };
+
+            return (
+                <div className="page fade-in">
+                    <header className="page-header">
+                        <h1>School Schedule</h1>
+                        <p className="subtitle">Stay on track with your classes.</p>
+                    </header>
+
+                    {/* Day Selector */}
+                    <div className="day-selector">
+                        {days.map(day => (
+                            <button
+                                key={day}
+                                className={`day-btn ${selectedDay === day ? 'active' : ''}`}
+                                onClick={() => setSelectedDay(day)}
+                            >
+                                {day.slice(0, 3)}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="card">
+                        <div className="card-header-row">
+                            <h3><i className="fa-solid fa-calendar-day"></i> {selectedDay}'s Classes</h3>
+                            <button className="add-btn" onClick={addClass}>
+                                <i className="fa-solid fa-plus"></i> Add Class
+                            </button>
+                        </div>
+
+                        {(!schedule[selectedDay] || schedule[selectedDay].length === 0) ? (
+                            <div className="empty-state">No classes scheduled for {selectedDay}.</div>
+                        ) : (
+                            <div className="timetable">
+                                {schedule[selectedDay].map((cls, idx) => (
+                                    <div key={idx} className="class-item">
+                                        <div className="class-time">{cls.time}</div>
+                                        <div className="class-info">
+                                            <div className="class-subject">{cls.subject}</div>
+                                        </div>
+                                        <button className="delete-btn" onClick={() => removeClass(idx)}>
+                                            <i className="fa-solid fa-trash"></i>
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        function ExamPrep() {
+            const [exams, setExams] = useState(() => {
+                const saved = localStorage.getItem('exams');
+                return saved ? JSON.parse(saved) : [
+                    { id: 1, subject: "Mathematics Finals", date: "2026-06-15" },
+                    { id: 2, subject: "Physics Mid-term", date: "2026-02-10" }
+                ];
+            });
+
+            useEffect(() => {
+                localStorage.setItem('exams', JSON.stringify(exams));
+            }, [exams]);
+
+            const addExam = () => {
+                const subject = prompt("Enter Exam Subject:");
+                if (!subject) return;
+                const date = prompt("Enter Exam Date (YYYY-MM-DD):");
+                if (!date) return;
+
+                setExams(prev => [...prev, { id: Date.now(), subject, date }].sort((a, b) => new Date(a.date) - new Date(b.date)));
+            };
+
+            const removeExam = (id) => {
+                if (confirm("Remove this exam?")) {
+                    setExams(prev => prev.filter(e => e.id !== id));
+                }
+            };
+
+            const getDaysLeft = (dateString) => {
+                const examDate = new Date(dateString);
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                examDate.setHours(0, 0, 0, 0);
+
+                const diffTime = examDate - today;
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                return diffDays;
+            };
+
+            return (
+                <div className="page fade-in">
+                    <header className="page-header">
+                        <h1>Exam Prep</h1>
+                        <p className="subtitle">Track your upcoming tests.</p>
+                    </header>
+
+                    <div className="card">
+                        <div className="card-header-row">
+                            <h3><i className="fa-solid fa-hourglass-half"></i> Upcoming Exams</h3>
+                            <button className="add-btn" onClick={addExam}>
+                                <i className="fa-solid fa-plus"></i> Add Exam
+                            </button>
+                        </div>
+
+                        {exams.length === 0 ? (
+                            <div className="empty-state">No exams added yet. Woohoo!</div>
+                        ) : (
+                            <div className="exam-list">
+                                {exams.map(exam => {
+                                    const days = getDaysLeft(exam.date);
+                                    let statusClass = "normal";
+                                    let statusText = `${days} days left`;
+
+                                    if (days < 0) {
+                                        statusClass = "past";
+                                        statusText = "Completed";
+                                    } else if (days === 0) {
+                                        statusClass = "urgent";
+                                        statusText = "TODAY";
+                                    } else if (days <= 3) {
+                                        statusClass = "urgent";
+                                    } else if (days <= 7) {
+                                        statusClass = "warning";
+                                    }
+
+                                    return (
+                                        <div key={exam.id} className="exam-item">
+                                            <div className="exam-info">
+                                                <div className="exam-subject">{exam.subject}</div>
+                                                <div className="exam-date">{new Date(exam.date).toLocaleDateString()}</div>
+                                            </div>
+                                            <div className={`countdown-badge ${statusClass}`}>
+                                                {statusText}
+                                            </div>
+                                            <button className="delete-btn" onClick={() => removeExam(exam.id)}>
+                                                <i className="fa-solid fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        // --- Mount ---
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>
